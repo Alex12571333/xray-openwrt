@@ -2186,7 +2186,7 @@ panel_cgi() {
         else
             selected_name="Автовыбор"
             selected_host="Ожидаю доступный сервер"
-            selected_flag="⚡"
+            selected_flag='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>'
             selected_protocol="URLTest"
         fi
     elif [ -n "$selected" ]; then
@@ -2205,35 +2205,158 @@ panel_cgi() {
     cat <<'EOF'
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080b12">
+<meta name="theme-color" content="#ffffff">
 <title>SingBox Router</title>
 <style>
-:root{color-scheme:dark;--bg:#080b12;--panel:#101620;--panel-2:#151c28;--line:#222c3b;--text:#f4f7fb;--muted:#8f9caf;--accent:#6d7cff;--accent-2:#8b5cf6;--green:#35d39a;--red:#ff6874;--radius:20px}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(circle at 12% -10%,#29327a55,transparent 30%),radial-gradient(circle at 95% 8%,#5b2e8b33,transparent 28%),var(--bg)}
-button,input,textarea,select{font:inherit}button,summary,label{touch-action:manipulation}.shell{width:min(1180px,100%);margin:auto;padding:30px 24px 48px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}.topbar-actions{display:flex;align-items:center;gap:8px}.brand{display:flex;align-items:center;gap:12px}.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,var(--accent),var(--accent-2));box-shadow:0 12px 34px #6d7cff44;font-size:20px;font-weight:850}.brand h1{font-size:18px;letter-spacing:-.02em;margin:0}.brand p{color:var(--muted);font-size:12px;margin:2px 0 0}
-.status-pill{display:flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#111823;color:#cbd5e1;font-size:13px;font-weight:650}.status-dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px #ff68741c}.status-pill.online .status-dot{background:var(--green);box-shadow:0 0 0 4px #35d39a1c}
-.overview{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(160px,1fr));gap:14px;margin-bottom:14px}.card{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(160deg,#121925 0%,#0e141e 100%);box-shadow:0 22px 70px #0005}.hero{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px}.eyebrow{display:block;color:#8290a5;font-size:11px;font-weight:750;letter-spacing:.11em;text-transform:uppercase;margin-bottom:12px}.server-identity{display:flex;align-items:center;gap:15px;min-width:0}.flag{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #ffffff12;border-radius:14px;background:#ffffff09;font-size:25px;overflow:hidden}.flag.large{width:58px;height:58px;border-radius:18px;font-size:32px}.country-code{font-size:15px;font-weight:850;letter-spacing:.04em}.country-flag{position:absolute;width:36px;height:27px;border-radius:4px;object-fit:cover;box-shadow:0 2px 8px #0008}.flag.large .country-flag{width:44px;height:33px}.server-identity h2{margin:0;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:24px;letter-spacing:-.035em}.server-identity p{margin:4px 0 0;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.metric{display:flex;flex-direction:column;justify-content:space-between;min-height:142px;padding:20px}.metric-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff10;border-radius:11px;background:#ffffff08;color:#b8c1ff;font-weight:800}.metric span{color:var(--muted);font-size:12px}.metric strong{display:block;margin-top:auto;font-size:25px;letter-spacing:-.04em}.metric small{color:#718096}
-.workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,.85fr);gap:14px;align-items:start}.section{padding:22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.section-head h2{margin:0;font-size:17px;letter-spacing:-.02em}.section-head p{margin:3px 0 0;color:var(--muted);font-size:12px}.section-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}.server-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:410px;overflow:auto;padding:1px 4px 1px 1px}
-.server-card{position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:13px;border:1px solid var(--line);border-radius:15px;background:#0c121b;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.server-card:hover{transform:translateY(-1px);border-color:#3b4760;background:#111926}.server-card:has(input:checked){border-color:#6978ff;background:linear-gradient(135deg,#17203a,#12182a);box-shadow:inset 0 0 0 1px #6978ff40}.server-card input{position:absolute;opacity:0;pointer-events:none}.server-card:focus-within{outline:2px solid #94a0ff;outline-offset:2px}.server-copy{min-width:0;flex:1}.server-copy strong,.server-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.server-copy strong{font-size:14px}.server-copy small{margin-top:3px;color:var(--muted);font:11px ui-monospace,SFMono-Regular,Menlo,monospace}.check{display:grid;place-items:center;width:22px;height:22px;border:1px solid #344055;border-radius:50%;color:transparent;font-size:12px}.server-card:has(input:checked) .check{border-color:var(--accent);background:var(--accent);color:white}
-.server-meta{display:flex;align-items:center;gap:7px;margin-top:6px}.protocol{display:inline-flex;padding:2px 6px;border-radius:6px;background:#6573ef1c;color:#aeb7ff;font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}.latency{white-space:nowrap;color:#8f9caf;font:10px ui-monospace,SFMono-Regular,Menlo,monospace}.server-health{display:grid;justify-items:end;gap:8px}.signal{display:flex;align-items:end;gap:2px;height:16px}.signal i{display:block;width:3px;border-radius:2px;background:#303b4e}.signal i:nth-child(1){height:4px}.signal i:nth-child(2){height:7px}.signal i:nth-child(3){height:11px}.signal i:nth-child(4){height:15px}.signal.q1 i:nth-child(-n+1),.signal.q2 i:nth-child(-n+2),.signal.q3 i:nth-child(-n+3),.signal.q4 i{background:var(--green)}.signal.q1 i:nth-child(-n+1){background:var(--red)}.signal.q2 i:nth-child(-n+2){background:#f6b94a}.protocol-filter{display:flex;flex-wrap:wrap;gap:6px;margin:-3px 0 13px}.protocol-filter input{position:absolute;opacity:0}.protocol-filter label{padding:6px 9px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:10px;font-weight:750;cursor:pointer}.protocol-filter input:checked+label{border-color:#6573ef;background:#6573ef20;color:#d8dcff}.protocol-filter input:focus-visible+label{outline:2px solid #94a0ff;outline-offset:2px}.server-select:has(#filter-vless:checked) .server-card:not(.p-vless),.server-select:has(#filter-vmess:checked) .server-card:not(.p-vmess),.server-select:has(#filter-trojan:checked) .server-card:not(.p-trojan),.server-select:has(#filter-shadowsocks:checked) .server-card:not(.p-shadowsocks),.server-select:has(#filter-hysteria2:checked) .server-card:not(.p-hysteria2),.server-select:has(#filter-tuic:checked) .server-card:not(.p-tuic){display:none}
-.empty{display:grid;grid-column:1/-1;place-items:center;min-height:210px;padding:30px;text-align:center;border:1px dashed #2b374a;border-radius:16px;background:#0b1018}.empty-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:12px;border-radius:15px;background:#171f2d;color:#aeb7ff;font-size:22px}.empty strong{font-size:15px}.empty p{max-width:330px;margin:5px 0 0;color:var(--muted);font-size:13px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:11px;color:white;background:#202a39;font-weight:700;font-size:13px;cursor:pointer;transition:filter .16s,transform .16s}.btn:hover{filter:brightness(1.12)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.42;cursor:not-allowed;filter:none}.btn:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #94a0ff;outline-offset:2px}.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 10px 25px #6d7cff2c}.btn.ghost{border-color:var(--line);background:#111823;color:#d9e0ea}.btn.danger{border-color:#ff687433;background:#ff687414;color:#ff9aa3}.btn.wide{width:100%;margin-top:12px}
-.add-source{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}.add-source summary{display:flex;align-items:center;justify-content:space-between;color:#b9c4d3;font-weight:700;cursor:pointer;list-style:none}.add-source summary::-webkit-details-marker{display:none}.add-source summary:after{content:"+";display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:#192230;color:#aeb7c7;font-size:18px}.add-source[open] summary:after{content:"−"}.source-form{display:grid;grid-template-columns:1fr auto;align-items:end;gap:9px;margin-top:13px}.source-links{height:118px;min-height:118px}
-.field-label{display:block;margin:16px 0 7px;color:#c8d1dd;font-size:12px;font-weight:700}.text-input,textarea{width:100%;border:1px solid #2a3547;border-radius:12px;background:#090f17;color:var(--text);transition:border-color .16s,box-shadow .16s}.text-input{height:42px;padding:0 12px}.text-input:focus,textarea:focus{border-color:#6573ef;box-shadow:0 0 0 3px #6573ef1e}
-.segment{display:grid;grid-template-columns:1fr 1fr;gap:8px}.route-option{position:relative;padding:13px;border:1px solid var(--line);border-radius:14px;background:#0c121b;cursor:pointer}.route-option:has(input:checked){border-color:#6573ef;background:#141b31}.route-option input{position:absolute;opacity:0}.route-option b,.route-option small{display:block}.route-option b{font-size:13px}.route-option small{margin-top:4px;color:var(--muted);font-size:11px}.route-option:focus-within{outline:2px solid #94a0ff;outline-offset:2px}.feature-toggle{position:relative;display:flex;align-items:center;gap:12px;margin-top:10px;padding:13px;border:1px solid var(--line);border-radius:14px;background:#0c121b;cursor:pointer}.feature-toggle:has(input:checked){border-color:#249fd1;background:#0e1d29}.feature-toggle input{position:absolute;opacity:0}.feature-toggle:focus-within{outline:2px solid #94a0ff;outline-offset:2px}.feature-copy{min-width:0;flex:1}.feature-copy b,.feature-copy small{display:block}.feature-copy b{font-size:13px}.feature-copy small{margin-top:4px;color:var(--muted);font-size:11px}.switch{position:relative;flex:none;width:42px;height:24px;border-radius:999px;background:#303b4e;transition:background .16s}.switch:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 7px #0007;transition:transform .16s}.feature-toggle input:checked+.switch{background:#249fd1}.feature-toggle input:checked+.switch:before{transform:translateX(18px)}textarea{height:170px;min-height:170px;padding:12px;resize:none;overflow:auto;line-height:1.55}.hint{margin:8px 0 0;color:var(--muted);font-size:11px}
-.notice{margin:0 0 14px;padding:12px 14px;border:1px solid #35d39a32;border-radius:13px;background:#35d39a12;color:#a9f0d5;font-size:13px}.notice.error{border-color:#ff68743d;background:#ff687414;color:#ffabb2}
-body[data-busy]{cursor:progress}body[data-busy] form{pointer-events:none}body[data-busy]:before{content:"";position:fixed;z-index:20;top:0;left:0;width:32%;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 0 18px var(--accent);animation:progress 1s ease-in-out infinite}@keyframes progress{0%{transform:translateX(-110%)}100%{transform:translateX(420%)}}
-/* Название и управление занимают разные строки: кнопки не вытесняются за карточку. */
-.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.hero>div,.server-identity>div{min-width:0}.server-identity>div{flex:1}.server-identity h2{max-width:100%}.server-identity p{white-space:nowrap}.hero .controls{justify-content:flex-start;max-width:100%}.hero .controls .btn{white-space:nowrap}.topbar-actions{flex-wrap:wrap}
-@media(max-width:1020px){.overview{grid-template-columns:1fr 1fr}.hero{grid-column:1/-1}}@media(max-width:900px){.workspace{grid-template-columns:1fr}}@media(max-width:620px){.shell{padding:20px 14px 36px}.topbar,.hero,.section-head{align-items:flex-start;flex-direction:column}.topbar-actions{width:100%;justify-content:space-between}.section-actions{width:100%;justify-content:flex-start}.status-pill{align-self:flex-start}.overview{grid-template-columns:1fr 1fr}.hero{padding:20px}.controls{justify-content:flex-start}.server-grid,.segment{grid-template-columns:1fr}.source-form{grid-template-columns:1fr}.server-identity h2{font-size:20px}.metric{min-height:120px;padding:16px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+:root {
+  color-scheme:light;
+  --ink:#171717; --muted:#626262; --line:#e4e4e4; --soft:#f6f6f6;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --radius:8px; --error:#a22424;
+}
+* { box-sizing:border-box }
+body { margin:0; background:white; color:var(--ink); font:16px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+h1,h2,p,dl,dd { margin:0 }
+h1,h2,strong,b { font-weight:600 }
+h1,h2 { line-height:1.2; letter-spacing:-.035em }
+h2 { font-size:22px }
+small,p { color:var(--muted); font-size:14px }
+button,input,textarea { font:inherit; accent-color:var(--ink) }
+button,label,summary { cursor:pointer }
+button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:8px 16px; border:1px solid #d4d4d4; border-radius:var(--radius); background:white; color:inherit; font-size:14px; font-weight:500; transition:background .15s,border-color .15s }
+button:hover { background:var(--soft); border-color:#999 }
+button.primary { background:var(--ink); color:white; border-color:var(--ink) }
+button.primary:hover { background:#373737 }
+button:disabled { opacity:.45; cursor:default }
+:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+input[type=url],textarea { width:100%; min-width:0; padding:12px; border:1px solid #ccc; border-radius:var(--radius); background:#fff; color:inherit }
+.brand { display:flex; align-items:center; gap:8px; font-size:20px; font-weight:600; letter-spacing:-.04em }
+.brand svg { width:24px; height:24px }
+@media(prefers-reduced-motion:reduce) { * { transition:none!important } }
+.shell { width:min(1280px,92%); margin:auto; padding-bottom:64px }
+.topbar,.overview,.section-head,.apply,.controls,.section-actions,.route,.feature-toggle,.status-pill { display:flex; align-items:center; gap:12px }
+.topbar,.overview,.section-head,.controls,.section-actions,.route,.apply { flex-wrap:wrap }
+.topbar { min-height:72px; border-bottom:1px solid var(--line) }
+.updates { position:relative; margin-left:auto }
+summary { font-size:14px; font-weight:500; list-style:none; padding:8px 0 }
+summary::-webkit-details-marker { display:none }
+summary::after { content:''; display:inline-block; width:6px; height:6px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); margin:0 4px 4px 12px }
+details[open]>summary::after { transform:rotate(225deg); margin-bottom:0 }
+.updates>div { position:absolute; right:0; z-index:3; width:196px; padding:8px; background:white; border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 20px #0001 }
+.updates button { width:100%; justify-content:flex-start; border:none }
+.overview,.section-head,.apply { justify-content:space-between }
+.overview { padding:36px 0; gap:24px; border-bottom:1px solid var(--line) }
+.overview>div { min-width:0; overflow-wrap:anywhere }
+.status-pill { gap:8px; font-size:14px }
+.status-dot { width:8px; height:8px; border-radius:50%; background:#888 }
+.online .status-dot { background:#19804c }
+.route { margin:8px 0; font-size:clamp(20px,2vw,28px); letter-spacing:-.035em; line-height:1.25 }
+.route span { color:var(--muted) }
+.route [aria-hidden] { color:#999 }
+.overview p,.server-copy small,.latency,textarea { font:13px/1.5 var(--mono) }
+.workspace { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(344px,1fr); gap:40px; padding-top:36px }
+.section { min-width:0 }
+.section+.section { padding-left:36px; border-left:1px solid var(--line) }
+.section-head { min-height:36px; margin-bottom:20px }
+h2 small,.field-label small { font-weight:400; margin-left:4px; letter-spacing:0 }
+.section-actions { gap:8px }
+.section-actions button { font-size:13px; padding:6px 12px; min-height:36px }
+.protocol-filter { display:flex; flex-wrap:wrap; gap:0 16px; margin-bottom:16px }
+.protocol-filter input { position:absolute; opacity:0; pointer-events:none }
+.protocol-filter label { padding:8px 0; font-size:14px; color:var(--muted); border-bottom:2px solid transparent }
+.protocol-filter label:hover { color:var(--ink) }
+.protocol-filter input:checked+label { border-color:currentColor; color:var(--ink); font-weight:500 }
+.protocol-filter input:focus-visible+label { outline:2px solid; outline-offset:2px }
+.server-select:has(#filter-vless:checked) .server-card:not(.p-vless),.server-select:has(#filter-vmess:checked) .server-card:not(.p-vmess),.server-select:has(#filter-trojan:checked) .server-card:not(.p-trojan),.server-select:has(#filter-shadowsocks:checked) .server-card:not(.p-shadowsocks),.server-select:has(#filter-hysteria2:checked) .server-card:not(.p-hysteria2),.server-select:has(#filter-tuic:checked) .server-card:not(.p-tuic){display:none}
+.server-grid { max-height:480px; overflow:auto; border-bottom:1px solid var(--line) }
+.server-card,.columns { display:grid; grid-template-columns:16px 28px minmax(0,1fr) 104px 96px; gap:0 12px; align-items:center; padding:12px }
+.columns { background:var(--soft); color:var(--muted); font-size:13px; padding-block:8px }
+.columns span:first-child { grid-column:1/4 }
+.columns span:last-child { text-align:right }
+.server-card { min-height:72px; border-top:1px solid var(--line); font-size:14px }
+.server-card:hover { background:#fafafa }
+.server-card:has(:checked) { background:var(--soft); box-shadow:inset 2px 0 var(--ink) }
+.server-card:has(:focus-visible) { outline:2px solid; outline-offset:-2px }
+.server-card input { margin:0; width:16px; height:16px }
+.flag { position:relative; display:grid; place-items:center; font-size:13px }
+.country-flag { position:absolute; width:24px; height:18px; object-fit:cover; border-radius:2px }
+.server-copy,.server-meta,.server-health { display:contents }
+.server-card>input,.flag { grid-row:1/3 }
+.server-copy strong,.server-copy small { grid-column:3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.server-copy strong { grid-row:1; align-self:end; font-size:15px }
+.server-copy small { grid-row:2; align-self:start }
+.server-card:has(input[checked]) strong::before { content:'В настройках · '; font-size:12px; color:var(--muted); font-weight:400 }
+.protocol { grid-column:4; grid-row:1/3; font-size:13px }
+.latency,.signal { grid-column:5; justify-self:end }
+.latency { grid-row:1; align-self:end }
+.signal { grid-row:2; display:flex; align-items:end; gap:2px; height:12px; margin-top:4px; align-self:start }
+.signal i { width:3px; height:3px; background:#ddd }
+.signal i:nth-child(2) { height:6px }
+.signal i:nth-child(3) { height:9px }
+.signal i:nth-child(4) { height:12px }
+.q1 i:first-child,.q2 i:nth-child(-n+2),.q3 i:nth-child(-n+3),.q4 i { background:var(--ink) }
+.check,.empty-icon,.no-match,.p-auto .signal { display:none }
+.p-auto .latency { grid-row:1/3; align-self:center; font-size:0 }
+.p-auto .latency::after { content:'—'; font-size:14px }
+.empty,.no-match { padding:32px 12px; text-align:center }
+.apply { padding:16px 0; justify-content:flex-end }
+.apply output { margin-right:auto }
+output { color:var(--muted); font-size:14px; overflow-wrap:anywhere }
+.add-source { border-top:1px solid var(--line); padding-top:8px }
+.source-form { padding-top:12px }
+.segment { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px }
+.route-option { display:flex; align-items:baseline; gap:8px; padding:12px; border-radius:var(--radius); border:1px solid var(--line); font-size:14px }
+.route-option input { margin:0 }
+.route-option:has(:checked) { border-color:var(--ink) }
+.route-option small,.feature-copy small { display:block; font-size:13px; margin-top:4px }
+.feature-toggle { position:relative; padding:16px 0; border-bottom:1px solid var(--line); font-size:15px }
+.feature-copy { flex:1 }
+.feature-toggle input { position:absolute; right:0; opacity:0 }
+.switch { display:block; flex:none; width:40px; height:24px; border-radius:16px; background:#aaa; padding:4px }
+.switch::before { content:''; display:block; width:16px; height:16px; background:white; border-radius:50%; transition:transform .15s }
+input:checked+.switch { background:var(--ink) }
+input:checked+.switch::before { transform:translateX(16px) }
+input:focus-visible+.switch { outline:2px solid; outline-offset:3px }
+.field-label { display:block; margin:24px 0 8px; font-weight:600; font-size:15px }
+textarea { display:block; min-height:120px; resize:vertical }
+.hint { margin:8px 0 16px; font-size:13px }
+.notice { padding:16px; background:var(--soft); color:var(--ink); overflow-wrap:anywhere }
+.error { color:var(--error) }
+body[data-busy] { cursor:progress }
+body[data-busy] form { pointer-events:none }
+@media(max-width:1100px) {
+  .workspace { gap:24px }
+  .section+.section { padding-left:24px }
+  .server-card,.columns { grid-template-columns:16px 24px minmax(0,1fr) 92px 76px; gap:0 8px; padding-inline:8px }
+}
+@media(max-width:940px) {
+  .workspace { grid-template-columns:100%; gap:32px; padding-top:24px }
+  .section+.section { padding:24px 0 0; border-left:0; border-top:1px solid var(--line) }
+}
+@media(max-width:560px) {
+  .topbar { gap:8px }
+  .topbar small { display:none }
+  .brand { font-size:17px }
+  .overview { padding:24px 0; gap:16px }
+  .route { gap:8px }
+  .section-actions button { padding:8px }
+  .columns,.server-card { grid-template-columns:16px 24px minmax(0,1fr) 72px; padding-inline:4px }
+  .columns span:nth-child(2) { display:none }
+  .server-card>input,.flag { grid-row:1/4 }
+  .protocol { grid-column:3; grid-row:3; color:var(--muted) }
+  .latency,.signal { grid-column:4 }
+  .server-card:has(input[checked]) strong::before { display:block }
+  .segment { grid-template-columns:1fr }
+  textarea { font-size:16px }
+}
+
 </style></head><body><main class="shell">
 EOF
     cat <<EOF
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><div><h1>SingBox Router</h1><p>OpenWrt control plane · v${SCRIPT_VERSION}</p></div></div>
-  <div class="topbar-actions"><form method="post"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><button class="btn ghost" name="action" value="upgrade" title="Обновить скрипт и списки без замены sing-box">↑ Скрипт и списки</button></form><form method="post"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><button class="btn ghost" name="action" value="engine-update" title="Обновить sing-box вручную; возможен краткий перерыв связи">↑ Только sing-box</button></form><div class="status-pill ${status_class}"><span class="status-dot"></span>$(_html_escape "$status")</div></div>
+  <h1 class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M0 3h7l21 22h-7zM0 25l9-10 4 4-6 6zM15 9l6-6h7L19 13z"/></svg>SingBox Router</h1>
+  <small>v${SCRIPT_VERSION}</small>
+  <details class="updates"><summary>Обновления</summary><div><form method="post"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><button class="btn ghost" name="action" value="upgrade" title="Обновить скрипт и списки без замены sing-box">Скрипт и списки</button></form><form method="post"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><button class="btn ghost" name="action" value="engine-update" title="Обновить sing-box вручную; возможен краткий перерыв связи">Только sing-box</button></form></div></details>
 </header>
 EOF
     if [ -n "$message" ]; then
@@ -2241,24 +2364,24 @@ EOF
             *) printf '<p class="notice" aria-live="polite">%s</p>\n' "$(_html_escape "$message")" ;; esac
     fi
     cat <<EOF
-<section class="overview">
-  <article class="card hero">
-    <div><span class="eyebrow">Текущий сервер</span><div class="server-identity"><span class="flag large">${selected_flag}</span><div><h2>$(_html_escape "$selected_name")</h2><p>$(_html_escape "$selected_host") · $(_html_escape "$selected_protocol")</p></div></div></div>
+<section class="overview" aria-label="Подключение">
+  <div>
+    <div class="status-pill ${status_class}"><span class="status-dot"></span>$(_html_escape "$status")</div>
+    <div class="route"><span>OpenWrt</span><span aria-hidden="true">→</span><strong>$(_html_escape "$selected_name")</strong><span aria-hidden="true">→</span><span>$(_html_escape "$route_label")</span></div>
+    <p>$(_html_escape "$selected_host") · $(_html_escape "$selected_protocol")</p>
+  </div>
     <form method="post" class="controls"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><button class="btn primary" name="action" value="start">$(_html_escape "$start_label")</button><button class="btn danger" name="action" value="stop"${stop_disabled}>Остановить</button></form>
-  </article>
-  <article class="card metric"><span class="metric-icon">#</span><div><span>Серверов</span><strong>${server_count}</strong><small>в текущем источнике</small></div></article>
-  <article class="card metric"><span class="metric-icon">↗</span><div><span>Маршрут</span><strong>$(_html_escape "$route_label")</strong><small>доменов: ${domain_count}</small></div></article>
 </section>
 <div class="workspace">
-<section class="card section">
-  <header class="section-head"><div><h2>Серверы</h2><p>Выберите точку выхода для подключения</p></div>
+<section class="section">
+  <header class="section-head"><h2>Серверы <small>${server_count}</small></h2>
 EOF
     printf '<div class="section-actions">'
     if [ -s "$SINGBOX_SUB_FILE" ]; then
-        printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="refresh"><button class="btn ghost" type="submit" title="Заново скачать сохранённую подписку и пересобрать конфиг">↻ Перекачать подписку</button></form>\n' "$(_html_escape "$csrf")"
+        printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="refresh"><button class="btn ghost" type="submit" title="Заново скачать сохранённую подписку и пересобрать конфиг">Обновить подписку</button></form>\n' "$(_html_escape "$csrf")"
     fi
-    printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="fastest"><button class="btn primary" type="submit" title="Один замер, затем стабильный failover">⚡ Самый быстрый</button></form>\n' "$(_html_escape "$csrf")"
-    printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="ping"><button class="btn ghost" type="submit">⌁ Пинг</button></form></div>\n' "$(_html_escape "$csrf")"
+    printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="fastest"><button class="btn ghost" type="submit" title="Один замер, затем стабильный failover">Самый быстрый</button></form>\n' "$(_html_escape "$csrf")"
+    printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="ping"><button class="btn ghost" type="submit">Пинг</button></form></div>\n' "$(_html_escape "$csrf")"
     printf '</header><form method="post" class="server-select"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="select">\n' "$(_html_escape "$csrf")"
     cat <<'EOF'
 <div class="protocol-filter" role="radiogroup" aria-label="Тип подключения">
@@ -2269,12 +2392,14 @@ EOF
   <input type="radio" name="filter" id="filter-shadowsocks"><label for="filter-shadowsocks">Shadowsocks</label>
   <input type="radio" name="filter" id="filter-hysteria2"><label for="filter-hysteria2">Hysteria2</label>
   <input type="radio" name="filter" id="filter-tuic"><label for="filter-tuic">TUIC</label>
-</div><div class="server-grid">
+</div>
+<div class="columns" aria-hidden="true"><span>Сервер</span><span>Протокол</span><span>Задержка</span></div>
+<div class="server-grid">
 EOF
     local i=0 url name host flag checked protocol protocol_key latency latency_label quality
     if [ -s "$SINGBOX_SERVERS_FILE" ]; then
         [ "$auto_select" = 1 ] && checked=" checked" || checked=""
-        printf '<label class="server-card p-auto"><input type="radio" name="server" value="auto"%s><span class="flag" aria-hidden="true">⚡</span><span class="server-copy"><strong>Автовыбор</strong><small>Проверка каждую минуту</small><span class="server-meta"><span class="protocol">URLTest</span><span class="latency">failover</span></span></span><span class="server-health"><span class="signal q4" title="Автоматический выбор" aria-label="Автоматический выбор сервера"><i></i><i></i><i></i><i></i></span><span class="check" aria-hidden="true">✓</span></span></label>\n' "$checked"
+        printf '<label class="server-card p-auto"><input type="radio" name="server" value="auto"%s><span class="flag" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg></span><span class="server-copy"><strong>Автовыбор</strong><small>Проверка каждую минуту</small><span class="server-meta"><span class="protocol">URLTest</span><span class="latency">failover</span></span></span><span class="server-health"><span class="signal q4" title="Автоматический выбор" aria-label="Автоматический выбор сервера"><i></i><i></i><i></i><i></i></span><span class="check" aria-hidden="true">✓</span></span></label>\n' "$checked"
         while IFS= read -r url; do
             i=$((i + 1))
             name=$(server_name "$url")
@@ -2299,12 +2424,14 @@ EOF
         printf '<div class="empty"><span class="empty-icon">＋</span><strong>Серверов пока нет</strong><p>Добавьте ссылки или подписку — доступные серверы появятся здесь.</p></div>\n'
     fi
     cat <<EOF
-</div><button class="btn primary wide" type="submit">Подключить выбранный сервер</button></form>
+  <p class="no-match">Нет серверов этого протокола</p>
+</div>
+<div class="apply"><output aria-live="polite"></output><button class="btn primary" type="submit"$([ "$server_count" = 0 ] && printf ' disabled')>Подключить</button></div></form>
 <details class="add-source"><summary>Добавить или заменить серверы</summary>
   <form method="post" class="source-form"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><input type="hidden" name="action" value="source"><div><textarea class="source-links" name="source" required autocomplete="off" spellcheck="false" aria-label="Ссылки серверов или URL подписки" placeholder="vless://…&#10;trojan://…&#10;hy2://…"></textarea><p class="hint">Несколько ссылок — по одной на строку. Тип и транспорт определяются автоматически.</p></div><button class="btn primary" type="submit">Сохранить</button></form>
 </details></section>
-<section class="card section">
-  <header class="section-head"><div><h2>Маршрутизация</h2><p>Какие сайты отправлять через прокси</p></div></header>
+<section class="section">
+  <header class="section-head"><h2>Маршрутизация</h2></header>
   <form method="post"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><input type="hidden" name="action" value="routing">
     <div class="segment">
       <label class="route-option"><input type="radio" name="mode" value="all"$([ "$mode" = all ] && printf ' checked')><span><b>Весь трафик</b><small>кроме локальных сетей</small></span></label>
@@ -2313,14 +2440,29 @@ EOF
     <label class="feature-toggle"><span class="feature-copy"><b>Re:filter</b><small>Заблокированные домены и IP через прокси</small></span><input type="checkbox" name="refilter" value="1"$([ "$refilter" = 1 ] && printf ' checked')><span class="switch" aria-hidden="true"></span></label>
     <label class="feature-toggle"><span class="feature-copy"><b>Заблокированные IP РФ</b><small>Основной и community-списки РКН через прокси</small></span><input type="checkbox" name="russia_blocked" value="1"$([ "$russia" = 1 ] && printf ' checked')><span class="switch" aria-hidden="true"></span></label>
     <label class="feature-toggle"><span class="feature-copy"><b>Обход звонков Telegram</b><small>Официальные сети Telegram через прокси</small></span><input type="checkbox" name="telegram_calls" value="1"$([ "$telegram_calls" = 1 ] && printf ' checked')><span class="switch" aria-hidden="true"></span></label>
-    <label class="field-label" for="domains">Домены для прокси</label>
+    <label class="field-label" for="domains">Домены для прокси <small>${domain_count}</small></label>
     <textarea id="domains" name="domains" spellcheck="false" placeholder="youtube.com&#10;instagram.com">$(_html_escape "$(cat "$SINGBOX_DOMAINS_FILE" 2>/dev/null)")</textarea>
-    <p class="hint">Один домен на строку. example.com включает все поддомены. Внешние списки обновляются только вручную кнопкой «Обновить».</p>
+    <p class="hint">По одному домену на строку, включая его поддомены. Внешние списки обновляются вручную: «Обновления» → «Скрипт и списки».</p>
     <button class="btn primary wide" type="submit">Применить правила</button>
   </form>
 </section>
 </div></main>
 <script>
+function updateSelection() {
+  const list=document.querySelector('.server-grid')
+  list.querySelector('.no-match').style.display=list.querySelector('.empty') || Array.from(list.querySelectorAll('.server-card')).some(row=>row.getClientRects().length) ? 'none':'block'
+  const form=document.querySelector('.server-select')
+  const choice=form.querySelector('input[name=server]:checked')
+  const row=choice?.closest('.server-card')
+  const visible=row && row.getClientRects().length
+  form.querySelector('button').disabled=!visible
+  const pending=visible && !choice.defaultChecked
+  form.querySelector('output').textContent=pending ? 'Выбрано: '+row.querySelector('strong').textContent : ''
+}
+updateSelection()
+document.addEventListener('change',event=>{
+  if(event.target.closest('.server-select'))updateSelection()
+})
 document.addEventListener('submit',async event=>{
   const form=event.target
   if(form.method!=='post'||document.body.dataset.busy)return
@@ -2338,6 +2480,7 @@ document.addEventListener('submit',async event=>{
     if(!next.querySelector('main'))throw new Error('Некорректный ответ')
     const failed=next.querySelector('.notice.error')
     document.body.replaceWith(next.body)
+    updateSelection()
     if(action==='upgrade'&&!failed)location.reload()
   }catch(error){
     delete document.body.dataset.busy
