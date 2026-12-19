@@ -3,7 +3,7 @@
 # Ручной или автоматический выбор сервера и маршрутизация через веб-панель
 # Использование: sh setup.sh <proxy://...>  ИЛИ  sh setup.sh <https://.../sub/...>
 
-SCRIPT_VERSION="20260676"
+SCRIPT_VERSION="20260677"
 SCRIPT_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/xray-setup.sh"
 SCRIPT_VERSION_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/version"
 
@@ -759,7 +759,11 @@ _emit_outbound() {
     host=$(_json_escape "$SV_HOST"); uuid=$(_json_escape "$SV_UUID")
     password=$(_json_escape "$SV_PASSWORD"); tls=$(_emit_tls); tr=$(_emit_v2ray_transport)
     tls=${tls%,}; tr=${tr%,}
-    _singbox_supports_tcp_keepalive_fields && keepalive=1
+    if [ -n "${2:-}" ]; then
+        keepalive=$2
+    elif _singbox_supports_tcp_keepalive_fields; then
+        keepalive=1
+    fi
     case "$SV_PROTOCOL" in
         vless)
             printf '{"type":"vless","tag":"%s","server":"%s","server_port":%s,"uuid":"%s"' \
@@ -806,7 +810,9 @@ _emit_outbound() {
 }
 
 _emit_outbound_set() {
-    local selected default_tag="" tags="" auto_tags="" url tag i=0 n
+    local selected default_tag="" tags="" auto_tags="" url tag i=0 n keepalive=0
+    # Проверка версии запускает sing-box. Одного раза достаточно для всего списка.
+    _singbox_supports_tcp_keepalive_fields && keepalive=1
     selected=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
     while IFS= read -r url; do
         [ -n "$url" ] || continue
@@ -814,7 +820,7 @@ _emit_outbound_set() {
         parse_server "$url"
         [ "$i" -eq 1 ] || printf ',\n'
         printf '    '
-        _emit_outbound "$tag"
+        _emit_outbound "$tag" "$keepalive"
         [ -z "$tags" ] || tags="${tags},"
         tags="${tags}\"${tag}\""
         [ "$url" != "$selected" ] || default_tag="$tag"
@@ -843,23 +849,35 @@ _emit_outbound_set() {
 
 # ─── Источники и выбор сервера ──────────────────────────────────────────────
 
+_download_subscription() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --proto '=http,https' --proto-redir '=https' --max-time 180 -o "$2" "$1"
+    elif command -v uclient-fetch >/dev/null 2>&1; then
+        uclient-fetch -T 180 -O "$2" "$1"
+    else
+        wget -T 180 -O "$2" "$1"
+    fi
+}
+
 _subscription_servers() {
     # $1 = URL, $2 = готовый файл со списком
-    local raw decoded source size line
+    local raw decoded size line
     raw=$(mktemp /tmp/sb-sub-XXXXXX) || die "Не удалось создать временный файл"
-    decoded="${raw}.decoded"
-    _download "$1" "$raw" >/dev/null 2>&1 || { rm -f "$raw" "$decoded"; die "Подписка недоступна"; }
+    decoded=$(mktemp /tmp/sb-decoded-XXXXXX) || { rm -f "$raw"; die "Не удалось создать временный файл"; }
+    _download_subscription "$1" "$raw" >/dev/null 2>&1 || { rm -f "$raw" "$decoded"; die "Подписка недоступна. Проверьте URL, дату и сертификаты роутера"; }
     [ -s "$raw" ] || { rm -f "$raw" "$decoded"; die "Подписка пустая"; }
     size=$(wc -c < "$raw" | tr -d ' ')
     [ "$size" -le 2097152 ] || { rm -f "$raw" "$decoded"; die "Подписка больше 2 МБ"; }
-    _b64dec < "$raw" > "$decoded"
-    if grep -Eq '^(vless|vmess|trojan|ss|hysteria2|hy2|tuic)://' "$decoded" 2>/dev/null; then
-        source="$decoded"
-    else
-        source="$raw"
+    if ! grep -Eq '^[[:space:]]*(vless|vmess|trojan|ss|hysteria2|hy2|tuic)://' "$raw"; then
+        # Большие подписки могут превышать лимит длины аргумента shell.
+        # Нормализуем Base64 и Base64URL через файлы, включая пропущенный padding.
+        LC_ALL=C tr -d '[:space:]' < "$raw" | tr '_-' '/+' > "$decoded"
+        size=$(wc -c < "$decoded")
+        case $((size % 4)) in 2) printf '==' >> "$decoded" ;; 3) printf '=' >> "$decoded" ;; esac
+        _b64dec < "$decoded" > "$raw" || { rm -f "$raw" "$decoded" "$2"; die "Ошибка декодирования подписки"; }
     fi
-    tr -d '\r' < "$source" |
-        awk '/^(vless|vmess|trojan|ss|hysteria2|hy2|tuic):\/\// && !seen[$0]++' > "$2"
+    awk '{sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "")}
+        /^(vless|vmess|trojan|ss|hysteria2|hy2|tuic):\/\// && !seen[$0]++' < "$raw" > "$2"
     [ -s "$2" ] || { rm -f "$raw" "$decoded" "$2"; die "В подписке не найдено поддерживаемых ссылок"; }
     while IFS= read -r line; do
         (parse_server "$line") || { rm -f "$raw" "$decoded" "$2"; die "Подписка содержит некорректную ссылку"; }
@@ -2427,8 +2445,8 @@ EOF
   <p class="no-match">Нет серверов этого протокола</p>
 </div>
 <div class="apply"><output aria-live="polite"></output><button class="btn primary" type="submit"$([ "$server_count" = 0 ] && printf ' disabled')>Подключить</button></div></form>
-<details class="add-source"><summary>Добавить или заменить серверы</summary>
-  <form method="post" class="source-form"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><input type="hidden" name="action" value="source"><div><textarea class="source-links" name="source" required autocomplete="off" spellcheck="false" aria-label="Ссылки серверов или URL подписки" placeholder="vless://…&#10;trojan://…&#10;hy2://…"></textarea><p class="hint">Несколько ссылок — по одной на строку. Тип и транспорт определяются автоматически.</p></div><button class="btn primary" type="submit">Сохранить</button></form>
+<details class="add-source"><summary>Подписка и ссылки серверов</summary>
+  <form method="post" class="source-form"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><input type="hidden" name="action" value="source"><div><textarea class="source-links" name="source" required autocomplete="off" spellcheck="false" aria-label="Ссылки серверов или URL подписки" placeholder="https://example.org/_TOKEN"></textarea><p class="hint">Вставьте одну ссылку на подписку или ссылки отдельных серверов по одной на строку. После сохранения новый список заменит текущий.</p></div><button class="btn primary" type="submit">Сохранить</button></form>
 </details></section>
 <section class="section">
   <header class="section-head"><h2>Маршрутизация</h2></header>

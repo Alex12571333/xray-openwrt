@@ -34,13 +34,15 @@ Shadowsocks поддерживается без SIP003-плагинов.
 
 ## Установка
 
-С подпиской:
+С подпиской (включая короткие ссылки Quattro Cloud вида `https://auth.quattro-cloud.ru/_TOKEN`):
 
 ```sh
-wget --no-check-certificate -qO- \
+wget -qO- \
   'https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/xray-setup.sh' \
   | sh -s -- 'https://example.com/subscription'
 ```
+
+Вставьте полную ссылку вместо `https://example.com/subscription`. Роутер загружает список в текстовом формате, Base64 или Base64URL. Для HTTPS нужны верное время и корневые сертификаты. В панели выберите сервер и нажмите «Подключить» или оставьте «Автовыбор». Ссылка даёт доступ к подписке, храните её в секрете.
 
 С готовой ссылкой сервера:
 
