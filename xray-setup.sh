@@ -3,7 +3,7 @@
 # Ручной или автоматический выбор сервера и маршрутизация через веб-панель
 # Использование: sh setup.sh <proxy://...>  ИЛИ  sh setup.sh <https://.../sub/...>
 
-SCRIPT_VERSION="20260677"
+SCRIPT_VERSION="20260678"
 SCRIPT_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/xray-setup.sh"
 SCRIPT_VERSION_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/version"
 
@@ -30,6 +30,7 @@ SINGBOX_RUSSIA_BLOCKED_FILE="${SINGBOX_RUSSIA_BLOCKED_FILE:-/etc/sing-box/russia
 SINGBOX_PING_FILE="${SINGBOX_PING_FILE:-/etc/sing-box/ping_cache}"
 SINGBOX_DISABLED_FILE="${SINGBOX_DISABLED_FILE:-/etc/sing-box/disabled}"
 SINGBOX_AUTO_FILE="${SINGBOX_AUTO_FILE:-/etc/sing-box/auto_select}"
+SINGBOX_POOL_FILE="${SINGBOX_POOL_FILE:-/etc/sing-box/auto_servers}"
 SINGBOX_FAILOVER_STATE="${SINGBOX_FAILOVER_STATE:-/var/run/sing-box-subscription-watchdog}"
 SINGBOX_LOG="/var/log/sing-box.log"
 SINGBOX_SELF="/etc/sing-box/setup.sh"
@@ -172,7 +173,7 @@ _state_files() {
         "$SINGBOX_SUB_FILE" "$SINGBOX_SERVERS_FILE" "$SINGBOX_MODE_FILE" \
         "$SINGBOX_DOMAINS_FILE" "$SINGBOX_TELEGRAM_FILE" "$SINGBOX_REFILTER_FILE" \
         "$SINGBOX_RUSSIA_BLOCKED_FILE" "$SINGBOX_PING_FILE" "$SINGBOX_DISABLED_FILE" \
-        "$SINGBOX_AUTO_FILE" "$SINGBOX_SELF"
+        "$SINGBOX_AUTO_FILE" "$SINGBOX_POOL_FILE" "$SINGBOX_SELF"
 }
 
 _snapshot_state() {
@@ -809,8 +810,50 @@ _emit_outbound() {
     esac
 }
 
+# В подписке меняются порядок и подписи. Храним ссылки без фрагмента #имя,
+# а номера для sing-box вычисляем заново по текущему списку.
+_auto_indices() {
+    local file="${1:-$SINGBOX_SERVERS_FILE}"
+    if [ -f "$SINGBOX_POOL_FILE" ]; then
+        awk 'FILENAME == ARGV[1] { keep[$0]=1; next }
+             { sub(/#.*/, ""); if ($0 in keep && !seen[$0]++) print FNR }' "$SINGBOX_POOL_FILE" "$file"
+    else
+        awk 'NF { print NR }' "$file"
+    fi
+}
+
+_server_revision() {
+    sha256sum < "$SINGBOX_SERVERS_FILE" | awk '{print $1}'
+}
+
+_save_auto_pool() {
+    local indices="$1" tmp
+    if [ "$indices" = all ]; then
+        rm -f "$SINGBOX_POOL_FILE" || die "Не удалось сбросить выбор"
+        return
+    fi
+    case "$indices" in ''|*[!0-9,]*|,*|*,|*,,*) die "Выберите серверы для автовыбора" ;; esac
+    tmp=$(mktemp "${SINGBOX_POOL_FILE}.XXXXXX") || die "Не удалось сохранить выбор"
+    awk -v list="$indices" 'BEGIN {
+        n=split(list,a,","); for(i=1;i<=n;i++) {
+            if (a[i] !~ /^[1-9][0-9]*$/ || a[i] in wanted) exit 1
+            wanted[a[i]]=1
+        }
+    }
+    NR in wanted { sub(/#.*/, ""); print; found++ }
+    END { if (!found || found != n) exit 1 }' "$SINGBOX_SERVERS_FILE" > "$tmp" &&
+        mv "$tmp" "$SINGBOX_POOL_FILE" || { rm -f "$tmp"; die "Проверьте номера серверов для автовыбора"; }
+}
+
+_check_auto_pool() {
+    if [ -f "$SINGBOX_POOL_FILE" ] && [ -f "$SINGBOX_AUTO_FILE" ] && [ -z "$(_auto_indices "$1")" ]; then
+        rm -f "$1"
+        die "Все серверы автовыбора исчезли. Оставлен прежний список. Выберите сервер вручную перед заменой источника."
+    fi
+}
+
 _emit_outbound_set() {
-    local selected default_tag="" tags="" auto_tags="" url tag i=0 n keepalive=0
+    local selected default_tag="" tags="" auto_tags="" url tag i=0 n keepalive=0 indices
     # Проверка версии запускает sing-box. Одного раза достаточно для всего списка.
     _singbox_supports_tcp_keepalive_fields && keepalive=1
     selected=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
@@ -832,12 +875,15 @@ _emit_outbound_set() {
         # Ставим сохранённый выбор первым и задаём высокий hysteresis: пока он
         # отвечает, колебания пинга не вызовут смену сервера. При неудачной
         # проверке sing-box удалит его health history и выберет резервный.
-        auto_tags="\"${default_tag}\""
-        n=1
-        while [ "$n" -le "$i" ]; do
+        indices=$(_auto_indices) || die "Не удалось прочитать серверы автовыбора"
+        [ -n "$indices" ] || die "Выберите серверы для автовыбора заново"
+        for n in $indices; do
             tag="server-${n}"
-            [ "$tag" = "$default_tag" ] || auto_tags="${auto_tags},\"${tag}\""
-            n=$((n + 1))
+            if [ "$tag" = "$default_tag" ]; then
+                auto_tags="\"$tag\"${auto_tags:+,$auto_tags}"
+            else
+                auto_tags="${auto_tags:+$auto_tags,}\"$tag\""
+            fi
         done
         printf ',\n    {"type":"urltest","tag":"auto","outbounds":[%s],"url":"https://www.gstatic.com/generate_204","interval":"1m","tolerance":10000,"interrupt_exist_connections":false},\n' "$auto_tags"
         printf '    {"type":"selector","tag":"proxy","outbounds":["auto",%s],"default":"auto","interrupt_exist_connections":false},\n' "$tags"
@@ -905,6 +951,7 @@ refresh_subscription() {
     mkdir -p "$(dirname "$SINGBOX_SERVERS_FILE")"
     tmp=$(mktemp /tmp/sb-servers-XXXXXX) || die "Не удалось создать временный файл"
     _subscription_servers "$url" "$tmp"
+    _check_auto_pool "$tmp"
     old=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
     selected=$(_preserve_selected_server "$old" "$tmp")
     parse_server "$selected"
@@ -964,6 +1011,7 @@ EOF
     unique="${tmp}.unique"
     awk '!seen[$0]++' "$tmp" > "$unique"
     rm -f "$tmp"
+    _check_auto_pool "$unique"
     old=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
     selected=$(_preserve_selected_server "$old" "$unique")
     mv "$unique" "$SINGBOX_SERVERS_FILE"
@@ -977,6 +1025,7 @@ EOF
 select_server() {
     case "$1" in
         auto|0)
+            [ -n "$(_auto_indices)" ] || die "Выберите серверы для автовыбора заново"
             mkdir -p "$(dirname "$SINGBOX_AUTO_FILE")"
             : > "$SINGBOX_AUTO_FILE"
             SELECTED_TAG=auto
@@ -1082,11 +1131,10 @@ _include_active_auto_delay() {
 }
 
 _clash_individual_delays() {
-    local probe="$1" work_dir count i=1 batch=0 response delay result
+    local probe="$1" work_dir indices i batch=0 response delay result
+    indices=$(_auto_indices) || return 1
     work_dir=$(mktemp -d /tmp/sb-proxy-delay-XXXXXX) || return 1
-    count=$(grep -c '.' "$SINGBOX_SERVERS_FILE" 2>/dev/null)
-    count=${count:-0}
-    while [ "$i" -le "$count" ]; do
+    for i in $indices; do
         (
             response=$(_clash_get "http://127.0.0.1:9090/proxies/server-${i}/delay?url=${probe}&timeout=8000") || exit 0
             delay=$(_delay_from_response "$response" delay)
@@ -1094,14 +1142,12 @@ _clash_individual_delays() {
         ) > "$work_dir/$i" &
         batch=$((batch + 1))
         if [ "$batch" -ge 8 ]; then wait; batch=0; fi
-        i=$((i + 1))
     done
     wait
-    i=1; result=""
-    while [ "$i" -le "$count" ]; do
+    result=""
+    for i in $indices; do
         [ ! -s "$work_dir/$i" ] || result="$result$(cat "$work_dir/$i")
 "
-        i=$((i + 1))
     done
     rm -rf "$work_dir"
     [ -n "$result" ] || return 1
@@ -1109,10 +1155,9 @@ _clash_individual_delays() {
 }
 
 _fastest_from_delays() {
-    local response="$1" count i=1 delay best_index="" best_delay=""
-    count=$(grep -c '.' "$SINGBOX_SERVERS_FILE" 2>/dev/null)
-    count=${count:-0}
-    while [ "$i" -le "$count" ]; do
+    local response="$1" indices i delay best_index="" best_delay=""
+    indices=$(_auto_indices) || return 1
+    for i in $indices; do
         delay=$(_delay_for_server "$response" "$i")
         case "$delay" in
             ''|*[!0-9]*) ;;
@@ -1122,22 +1167,19 @@ _fastest_from_delays() {
                 fi
                 ;;
         esac
-        i=$((i + 1))
     done
     [ -n "$best_index" ] || return 1
     printf '%s %s\n' "$best_index" "$best_delay"
 }
 
 _save_proxy_delays() {
-    local response="$1" tmp count i=1 delay
+    local response="$1" tmp indices i delay
+    indices=$(_auto_indices) || return 1
     tmp=$(mktemp /tmp/sb-delay-XXXXXX) || return 1
-    count=$(grep -c '.' "$SINGBOX_SERVERS_FILE" 2>/dev/null)
-    count=${count:-0}
-    while [ "$i" -le "$count" ]; do
+    for i in $indices; do
         delay=$(_delay_for_server "$response" "$i")
         case "$delay" in ''|*[!0-9]*) delay=timeout ;; esac
         printf '%s\t%s\n' "$i" "$delay" >> "$tmp"
-        i=$((i + 1))
     done
     mv "$tmp" "$SINGBOX_PING_FILE"
     chmod 600 "$SINGBOX_PING_FILE"
@@ -1146,6 +1188,7 @@ _save_proxy_delays() {
 select_fastest_server() {
     local response result index delay selected probe_google probe_cloudflare
     [ -s "$SINGBOX_SERVERS_FILE" ] || die "Список серверов пуст"
+    [ -n "$(_auto_indices)" ] || die "Выберите серверы для автовыбора заново"
     if [ -f "$SINGBOX_DISABLED_FILE" ] || ! _is_running; then
         info "Для разового замера запускаю туннель..."
         # Временный URLTest позволяет запуститься через любой рабочий узел,
@@ -1159,10 +1202,15 @@ select_fastest_server() {
     # `auto/delay` в sing-box может вернуть пустой объект, если фоновая проверка
     # только что заполнила кэш. Selector `proxy` принудительно тестирует raw
     # outbounds; ниже есть поштучный резервный путь для особенностей API.
-    response=$(_clash_group_delays proxy "$probe_google" 2>/dev/null) || response=""
-    response=$(_include_active_auto_delay "$response")
-    result=$(_fastest_from_delays "$response" 2>/dev/null) || result=""
-    if [ -z "$result" ]; then
+    result=""
+    # Группа proxy содержит также ручные серверы. Для ограниченного списка
+    # сразу измеряем отдельные узлы, в том числе в ручном режиме.
+    if [ ! -f "$SINGBOX_POOL_FILE" ]; then
+        response=$(_clash_group_delays proxy "$probe_google" 2>/dev/null) || response=""
+        response=$(_include_active_auto_delay "$response")
+        result=$(_fastest_from_delays "$response" 2>/dev/null) || result=""
+    fi
+    if [ -z "$result" ] && [ ! -f "$SINGBOX_POOL_FILE" ]; then
         response=$(_clash_group_delays proxy "$probe_cloudflare" 2>/dev/null) || response=""
         response=$(_include_active_auto_delay "$response")
         result=$(_fastest_from_delays "$response" 2>/dev/null) || result=""
@@ -1264,21 +1312,37 @@ active_server_url() {
     local preferred tag active
     preferred=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
     if [ -f "$SINGBOX_AUTO_FILE" ]; then
-        tag=$(_clash_group_now auto 2>/dev/null)
-        active=$(_server_url_by_tag "$tag")
+        tag=$(_clash_group_now auto 2>/dev/null) || tag=""
+        active=$(_server_url_by_tag "$tag") || active=""
         [ -z "$active" ] || { printf '%s' "$active"; return; }
+        if [ -f "$SINGBOX_POOL_FILE" ]; then
+            tag=$(_preferred_server_tag) || return 1
+            _server_url_by_tag "$tag"
+            return
+        fi
     fi
     printf '%s' "$preferred"
 }
 
 _preferred_server_tag() {
-    local preferred url i=0
+    local preferred url i=0 indices n first=""
     preferred=$(cat "$SINGBOX_VLESS_FILE" 2>/dev/null)
     [ -n "$preferred" ] || return 1
     while IFS= read -r url; do
         [ -n "$url" ] || continue
         i=$((i + 1))
-        [ "$url" != "$preferred" ] || { printf 'server-%s' "$i"; return 0; }
+        [ "$url" = "$preferred" ] || continue
+        if [ -f "$SINGBOX_AUTO_FILE" ] && [ -f "$SINGBOX_POOL_FILE" ]; then
+            indices=$(_auto_indices) || return 1
+            for n in $indices; do
+                [ -n "$first" ] || first=$n
+                [ "$n" != "$i" ] || { printf 'server-%s' "$i"; return; }
+            done
+            [ -n "$first" ] || return 1
+            i=$first
+        fi
+        printf 'server-%s' "$i"
+        return
     done < "$SINGBOX_SERVERS_FILE" 2>/dev/null
     return 1
 }
@@ -1894,6 +1958,10 @@ apply_user_change() {
             install_singbox
             apply_server_selection "$1"
             ;;
+        pool)
+            _save_auto_pool "$1"
+            apply_user_change select auto
+            ;;
         fastest)
             install_runtime_dependencies
             install_singbox
@@ -2117,6 +2185,12 @@ _panel_action_unlocked() {
             apply_user_change select "$index"
             echo "Режим подключения выбран."
             ;;
+        pool)
+            index=$(_form_value revision)
+            [ -n "$index" ] && [ "$index" = "$(_server_revision)" ] || die "Список серверов изменился. Обновите страницу и повторите выбор."
+            apply_user_change pool "$(_form_value members)"
+            echo "Серверы автовыбора сохранены."
+            ;;
         routing)
             mode=$(_form_value mode)
             domains=$(_form_value domains)
@@ -2187,6 +2261,15 @@ panel_cgi() {
     active_selected=$(active_server_url)
     server_count=$(grep -c '.' "$SINGBOX_SERVERS_FILE" 2>/dev/null)
     server_count="${server_count:-0}"
+    local revision="" members="" pool_label="Все серверы · ${server_count}"
+    if [ -s "$SINGBOX_SERVERS_FILE" ]; then
+        revision=$(_server_revision)
+        if [ -f "$SINGBOX_POOL_FILE" ]; then
+            set -- $(_auto_indices)
+            pool_label="Выбрано: $# из ${server_count}"
+            members="$*"
+        fi
+    fi
     domain_count=$(grep -c '.' "$SINGBOX_DOMAINS_FILE" 2>/dev/null)
     domain_count="${domain_count:-0}"
     if _is_running; then
@@ -2303,7 +2386,7 @@ h2 small,.field-label small { font-weight:400; margin-left:4px; letter-spacing:0
 .server-copy strong,.server-copy small { grid-column:3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .server-copy strong { grid-row:1; align-self:end; font-size:15px }
 .server-copy small { grid-row:2; align-self:start }
-.server-card:has(input[checked]) strong::before { content:'В настройках · '; font-size:12px; color:var(--muted); font-weight:400 }
+.server-card:has(input[type=radio][checked]) strong::before { content:'В настройках · '; font-size:12px; color:var(--muted); font-weight:400 }
 .protocol { grid-column:4; grid-row:1/3; font-size:13px }
 .latency,.signal { grid-column:5; justify-self:end }
 .latency { grid-row:1; align-self:end }
@@ -2319,6 +2402,12 @@ h2 small,.field-label small { font-weight:400; margin-left:4px; letter-spacing:0
 .empty,.no-match { padding:32px 12px; text-align:center }
 .apply { padding:16px 0; justify-content:flex-end }
 .apply output { margin-right:auto }
+[hidden],.editing .p-auto,.editing .edit-pool,.server-select:not(.editing) .pool-only { display:none }
+.pool-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:12px; font-size:14px }
+.pool-tools input[type=search] { flex:1 1 200px; min-width:0; padding:8px 12px; border-radius:var(--radius); border:1px solid #ccc; font-size:16px }
+.pool-tools button { border:0; padding:4px; min-height:36px; text-decoration:underline; text-underline-offset:4px }
+.pool-tools label { display:flex; align-items:center; gap:8px }
+.pool-tools p { flex-basis:100%; font-size:13px }
 output { color:var(--muted); font-size:14px; overflow-wrap:anywhere }
 .add-source { border-top:1px solid var(--line); padding-top:8px }
 .source-form { padding-top:12px }
@@ -2400,7 +2489,7 @@ EOF
     fi
     printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="fastest"><button class="btn ghost" type="submit" title="Один замер, затем стабильный failover">Самый быстрый</button></form>\n' "$(_html_escape "$csrf")"
     printf '<form method="post"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="ping"><button class="btn ghost" type="submit">Пинг</button></form></div>\n' "$(_html_escape "$csrf")"
-    printf '</header><form method="post" class="server-select"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="select">\n' "$(_html_escape "$csrf")"
+    printf '</header><form method="post" class="server-select" data-members="%s"><input type="hidden" name="csrf" value="%s"><input type="hidden" name="action" value="select"><input type="hidden" name="revision" value="%s"><input type="hidden" name="members">\n' "$members" "$(_html_escape "$csrf")" "$revision"
     cat <<'EOF'
 <div class="protocol-filter" role="radiogroup" aria-label="Тип подключения">
   <input type="radio" name="filter" id="filter-all" checked><label for="filter-all">Все</label>
@@ -2411,13 +2500,20 @@ EOF
   <input type="radio" name="filter" id="filter-hysteria2"><label for="filter-hysteria2">Hysteria2</label>
   <input type="radio" name="filter" id="filter-tuic"><label for="filter-tuic">TUIC</label>
 </div>
+<div class="pool-tools pool-only">
+  <input type="search" placeholder="Название или адрес" aria-label="Поиск сервера">
+  <label><input type="checkbox" id="only-selected">Только выбранные</label>
+  <button type="button" data-pool="all">Выбрать все</button>
+  <button type="button" data-pool="clear">Снять все</button>
+  <p>Отметьте серверы для автовыбора. При сохранении туннель может перезапуститься.</p>
+</div>
 <div class="columns" aria-hidden="true"><span>Сервер</span><span>Протокол</span><span>Задержка</span></div>
 <div class="server-grid">
 EOF
     local i=0 url name host flag checked protocol protocol_key latency latency_label quality
     if [ -s "$SINGBOX_SERVERS_FILE" ]; then
         [ "$auto_select" = 1 ] && checked=" checked" || checked=""
-        printf '<label class="server-card p-auto"><input type="radio" name="server" value="auto"%s><span class="flag" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg></span><span class="server-copy"><strong>Автовыбор</strong><small>Проверка каждую минуту</small><span class="server-meta"><span class="protocol">URLTest</span><span class="latency">failover</span></span></span><span class="server-health"><span class="signal q4" title="Автоматический выбор" aria-label="Автоматический выбор сервера"><i></i><i></i><i></i><i></i></span><span class="check" aria-hidden="true">✓</span></span></label>\n' "$checked"
+        printf '<label class="server-card p-auto"><input type="radio" name="server" value="auto"%s><span class="flag" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg></span><span class="server-copy"><strong>Автовыбор</strong><small>%s</small><span class="server-meta"><span class="protocol">URLTest</span><span class="latency">failover</span></span></span><span class="server-health"><span class="signal q4" title="Автоматический выбор" aria-label="Автоматический выбор сервера"><i></i><i></i><i></i><i></i></span><span class="check" aria-hidden="true">✓</span></span></label>\n' "$checked" "$pool_label"
         while IFS= read -r url; do
             i=$((i + 1))
             name=$(server_name "$url")
@@ -2444,7 +2540,11 @@ EOF
     cat <<EOF
   <p class="no-match">Нет серверов этого протокола</p>
 </div>
-<div class="apply"><output aria-live="polite"></output><button class="btn primary" type="submit"$([ "$server_count" = 0 ] && printf ' disabled')>Подключить</button></div></form>
+<div class="apply"><output aria-live="polite"></output>
+  <button type="button" class="edit-pool" data-pool="edit" hidden>Настроить авто</button>
+  <button type="button" class="pool-only" data-pool="cancel">Отмена</button>
+  <button class="btn primary" type="submit"$([ "$server_count" = 0 ] && printf ' disabled')>Подключить</button>
+</div></form>
 <details class="add-source"><summary>Подписка и ссылки серверов</summary>
   <form method="post" class="source-form"><input type="hidden" name="csrf" value="$(_html_escape "$csrf")"><input type="hidden" name="action" value="source"><div><textarea class="source-links" name="source" required autocomplete="off" spellcheck="false" aria-label="Ссылки серверов или URL подписки" placeholder="https://example.org/_TOKEN"></textarea><p class="hint">Вставьте одну ссылку на подписку или ссылки отдельных серверов по одной на строку. После сохранения новый список заменит текущий.</p></div><button class="btn primary" type="submit">Сохранить</button></form>
 </details></section>
@@ -2467,18 +2567,67 @@ EOF
 </div></main>
 <script>
 function updateSelection() {
-  const list=document.querySelector('.server-grid')
-  list.querySelector('.no-match').style.display=list.querySelector('.empty') || Array.from(list.querySelectorAll('.server-card')).some(row=>row.getClientRects().length) ? 'none':'block'
   const form=document.querySelector('.server-select')
+  const list=form.querySelector('.server-grid'),editing=form.classList.contains('editing')
+  const output=form.querySelector('output'),submit=form.querySelector('[type=submit]')
+  const search=form.querySelector('[type=search]').value.trim().toLowerCase()
+  const only=form.querySelector('#only-selected').checked
+  const rows=Array.from(list.querySelectorAll('.server-card:not(.p-auto)'))
+  form.querySelector('.edit-pool').hidden=!rows.length
+  for(const row of rows) {
+    row.hidden=editing && ((only && !row.querySelector('input').checked) || (search && !row.querySelector('.server-copy').textContent.toLowerCase().includes(search)))
+  }
+  const empty=list.querySelector('.no-match')
+  empty.textContent=editing?'Нет подходящих серверов':'Нет серверов этого протокола'
+  empty.style.display=!rows.length || rows.some(row=>row.getClientRects().length) ? 'none':'block'
+  submit.textContent=editing?'Сохранить авто':'Подключить'
+  if(editing){
+    const ids=Array.from(list.querySelectorAll('input[type=checkbox]:checked'),el=>el.value)
+    const all=form.dataset.all==='true'
+    form.elements.members.value=all?'all':ids.join(',')
+    output.textContent=all?'Все серверы, включая новые':'Выбрано: '+ids.length+' из '+rows.length
+    submit.disabled=!ids.length
+    return
+  }
   const choice=form.querySelector('input[name=server]:checked')
   const row=choice?.closest('.server-card')
   const visible=row && row.getClientRects().length
-  form.querySelector('button').disabled=!visible
+  submit.disabled=!visible
   const pending=visible && !choice.defaultChecked
-  form.querySelector('output').textContent=pending ? 'Выбрано: '+row.querySelector('strong').textContent : ''
+  output.textContent=pending ? 'Выбрано: '+row.querySelector('strong').textContent : ''
 }
 updateSelection()
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-pool]')
+  if(!button)return
+  const form=button.form,mode=button.dataset.pool,editing=mode!=='cancel'
+  const saved=new Set(form.dataset.members.split(' '))
+  form.classList.toggle('editing',editing)
+  form.elements.action.value=editing?'pool':'select'
+  form.dataset.all=String(mode==='all')
+  if(mode==='edit')form.dataset.previous=form.elements.server.value
+  for(const input of form.querySelectorAll('.server-card:not(.p-auto) input')){
+    input.type=editing?'checkbox':'radio'
+    input.name=editing?'':'server'
+    input.checked=editing && (mode==='all'||(mode==='edit'&&saved.has(input.value)))
+  }
+  if(!editing)form.elements.server.value=form.dataset.previous
+  form.querySelector('[type=search]').value=''
+  form.querySelector('#only-selected').checked=false
+  form.querySelector('#filter-all').checked=true
+  form.querySelector('.server-grid').scrollTop=0
+  updateSelection()
+  if(mode==='edit')form.querySelector('[type=search]').focus()
+  if(mode==='cancel')form.querySelector('.edit-pool').focus()
+})
+document.addEventListener('input',event=>{
+  if(event.target.matches('.pool-tools [type=search]'))updateSelection()
+})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&event.target.matches('.pool-tools [type=search]'))event.preventDefault()
+})
 document.addEventListener('change',event=>{
+  if(event.target.matches('.server-grid input[type=checkbox]'))event.target.form.dataset.all='false'
   if(event.target.closest('.server-select'))updateSelection()
 })
 document.addEventListener('submit',async event=>{
@@ -2487,7 +2636,7 @@ document.addEventListener('submit',async event=>{
   event.preventDefault()
   const data=new FormData(form),button=event.submitter,label=button?.textContent
   if(button?.name)data.set(button.name,button.value)
-  const action=data.get('action'),working={ping:'Проверяю…',select:'Подключаю…',refresh:'Обновляю…',source:'Сохраняю…',routing:'Применяю…',start:'Запускаю…',stop:'Останавливаю…',upgrade:'Обновляю систему…'}
+  const action=data.get('action'),working={ping:'Проверяю…',select:'Подключаю…',pool:'Сохраняю…',refresh:'Обновляю…',source:'Сохраняю…',routing:'Применяю…',start:'Запускаю…',stop:'Останавливаю…',upgrade:'Обновляю систему…'}
   document.body.dataset.busy='true'
   document.body.setAttribute('aria-busy','true')
   if(button){button.disabled=true;button.textContent=working[action]||'Выполняю…'}
@@ -2570,6 +2719,7 @@ self_test() {
     SINGBOX_PING_FILE="$test_dir/pings"
     SINGBOX_DISABLED_FILE="$test_dir/disabled"
     SINGBOX_AUTO_FILE="$test_dir/auto_select"
+    SINGBOX_POOL_FILE="$test_dir/auto_servers"
     SINGBOX_FAILOVER_STATE="$test_dir/failover_state"
     SINGBOX_LOG="$test_dir/sing-box.log"
     SINGBOX_SELF="$test_dir/setup.sh"
@@ -2969,6 +3119,10 @@ choose_server_cli() {
     local i=0 url index
     [ -s "$SINGBOX_SERVERS_FILE" ] || die "Список серверов пуст"
     echo "  0) Автовыбор с failover"
+    echo "  a) Настроить автовыбор (номера через запятую или all)"
+    if [ -f "$SINGBOX_POOL_FILE" ]; then
+        printf '     Сейчас: %s\n' "$(_auto_indices | tr '\n' ' ')"
+    fi
     echo "  f) Один раз найти самый быстрый и зафиксировать"
     while IFS= read -r url; do
         i=$((i + 1))
@@ -2977,6 +3131,7 @@ choose_server_cli() {
     printf "Номер сервера: "
     read -r index
     case "$index" in
+        a|A) printf 'Серверы для авто (например 2,5,9 или all): '; read -r index; apply_user_change pool "$index" ;;
         f|F|fastest) apply_user_change fastest ;;
         *) apply_user_change select "$index" ;;
     esac

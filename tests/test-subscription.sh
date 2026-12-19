@@ -8,6 +8,7 @@ awk '/^# ─── Main/ {found=1; exit} 1; END {if (!found) exit 1}' \
 SINGBOX_SERVERS_FILE="$work/list"
 SINGBOX_VLESS_FILE="$work/selected"
 SINGBOX_AUTO_FILE="$work/auto"
+SINGBOX_POOL_FILE="$work/auto_servers"
 SINGBOX_SUB_FILE="$work/sub"
 SINGBOX_PING_FILE="$work/ping"
 SINGBOX_BIN="$work/no-engine"
