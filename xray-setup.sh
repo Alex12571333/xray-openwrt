@@ -3,7 +3,7 @@
 # Ручной или автоматический выбор сервера и маршрутизация через веб-панель
 # Использование: sh setup.sh <proxy://...>  ИЛИ  sh setup.sh <https://.../sub/...>
 
-SCRIPT_VERSION="20260678"
+SCRIPT_VERSION="20260679"
 SCRIPT_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/xray-setup.sh"
 SCRIPT_VERSION_URL="https://raw.githubusercontent.com/Alex12571333/xray-openwrt/main/version"
 
@@ -917,7 +917,8 @@ _subscription_servers() {
     if ! grep -Eq '^[[:space:]]*(vless|vmess|trojan|ss|hysteria2|hy2|tuic)://' "$raw"; then
         # Большие подписки могут превышать лимит длины аргумента shell.
         # Нормализуем Base64 и Base64URL через файлы, включая пропущенный padding.
-        LC_ALL=C tr -d '[:space:]' < "$raw" | tr '_-' '/+' > "$decoded"
+        # В минимальных сборках BusyBox tr удаляет буквы из [:space:] буквально.
+        LC_ALL=C tr -d ' \t\r\n\013\014' < "$raw" | tr '_-' '/+' > "$decoded"
         size=$(wc -c < "$decoded")
         case $((size % 4)) in 2) printf '==' >> "$decoded" ;; 3) printf '=' >> "$decoded" ;; esac
         _b64dec < "$decoded" > "$raw" || { rm -f "$raw" "$decoded" "$2"; die "Ошибка декодирования подписки"; }

@@ -15,6 +15,20 @@ SINGBOX_BIN="$work/no-engine"
 : > "$SINGBOX_VLESS_FILE"
 url=https://example.org/_demo123
 _download_subscription() { [ "$1" = "$url" ] && cp "$work/body" "$2"; }
+# BusyBox без FEATURE_TR_CLASSES воспринимает [:space:] как набор букв.
+# Проверяем, что пробельные символы убраны, а буквы Base64 сохранены.
+(
+    tr() {
+        if [ "$1" = -d ] && [ "$2" = '[:space:]' ]; then
+            command tr -d 'space:[]'
+        else
+            command tr "$@"
+        fi
+    }
+    printf ' \t%s\r\n\013\014%s\n' 'aHkyOi8v' 'ZGVtb0BleGFtcGxlLm9yZzo0NDM=' > "$work/body"
+    _subscription_servers "$url" "$work/wrapped"
+    [ "$(cat "$work/wrapped")" = 'hy2://demo@example.org:443' ]
+)
 awk 'BEGIN {
     for (i=1; i<=199; i++) printf "vless://11111111-1111-1111-1111-111111111111@node%d.example:443?type=grpc&security=tls&serviceName=demo#%0500d\r\n", i, i
     for (i=200; i<=239; i++) printf "hysteria2://demo@node%d.example:443?obfs=salamander&obfs-password=demo#%d\r\n", i, i
